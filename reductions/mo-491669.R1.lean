@@ -11,7 +11,10 @@ import OMAStatements.S_mo_491669
 --   while 3^k σ(n) ≤ 4^k n and 2·4^k ≤ 6^k give σ(n) < (n + 1)·2^(k-1);
 -- * 3 ∤ n: otherwise every other prime factor is 2 mod 3, so (n + 1)·3^(k-1) ∣ σ(n) = 4·∏_{p ≠ 3} (p + 1),
 --   which is too small since 7(p + 1) ≤ 8p for p ≥ 7;
--- * hence every prime factor is at least 7, and σ(n) = t (n + 1) with t ≥ 2 (σ(n) ≥ 1 + p + n).
+-- * hence every prime factor is at least 7, and σ(n) = t (n + 1) with t ≥ 2 (σ(n) ≥ 1 + p + n);
+-- * the number of prime factors is odd (an even number would give n ≡ 1 mod 4);
+-- * q mod p ≠ 1 for prime factors p, q (Korselt), and when t = 2 also q mod p ≠ p - 1
+--   (p ∣ q + 1 ∣ 2 (n + 1) is impossible for p ∣ n).
 -- The two hypotheses split the remaining arithmetic core by the quotient t:
 -- H1 is the case t = 2 (σ(n) = 2n + 2), H2 is the case t ≥ 3.
 
@@ -22,15 +25,17 @@ open ArithmeticFunction
 /-- The core with quotient 2: no composite squarefree n whose prime factors p all satisfy
 p ≡ 3 (mod 4), p ≥ 7 and p - 1 ∣ n - 1 has ∏ (p + 1) = 2 (n + 1). -/
 def H1 : Prop :=
-  ∀ n : ℕ, 1 < n → ¬ n.Prime → Squarefree n →
+  ∀ n : ℕ, 1 < n → ¬ n.Prime → Squarefree n → Odd n.primeFactors.card →
     (∀ p ∈ n.primeFactors, p % 4 = 3 ∧ 7 ≤ p ∧ (p - 1) ∣ (n - 1)) →
+    (∀ p ∈ n.primeFactors, ∀ q ∈ n.primeFactors, q % p ≠ 1 ∧ q % p ≠ p - 1) →
     ∏ p ∈ n.primeFactors, (p + 1) ≠ 2 * (n + 1)
 
 /-- The core with quotient at least 3: under the same conditions, ∏ (p + 1) is never t (n + 1)
 with t ≥ 3. -/
 def H2 : Prop :=
-  ∀ n : ℕ, 1 < n → ¬ n.Prime → Squarefree n →
+  ∀ n : ℕ, 1 < n → ¬ n.Prime → Squarefree n → Odd n.primeFactors.card →
     (∀ p ∈ n.primeFactors, p % 4 = 3 ∧ 7 ≤ p ∧ (p - 1) ∣ (n - 1)) →
+    (∀ p ∈ n.primeFactors, ∀ q ∈ n.primeFactors, q % p ≠ 1) →
     ∀ t : ℕ, 3 ≤ t → ∏ p ∈ n.primeFactors, (p + 1) ≠ t * (n + 1)
 
 lemma carm_dvd {n : ℕ} (hn : 1 < n)
@@ -152,21 +157,13 @@ lemma ineq3 (t : ℕ) (ht : 1 ≤ t) : 4 * 8 ^ t ≤ 3 * 21 ^ t := by
       _ ≤ 3 * 21 ^ k * 21 := this
       _ = 3 * (21 ^ k * 21) := by ring
 
-/-- Every prime factor is 3 mod 4. -/
-lemma mod4 {n : ℕ} (hn : 1 < n) (hnp : ¬ n.Prime) (hsq : Squarefree n) (hodd : Odd n)
-    (hk : ∀ p ∈ n.primeFactors, (p - 1) ∣ (n - 1))
-    (hd : (n + 1) ∣ ∏ p ∈ n.primeFactors, (p + 1)) :
-    ∀ p ∈ n.primeFactors, p % 4 = 3 := by
+/-- A witness cannot be 1 mod 4. -/
+lemma not_one_mod4 {n : ℕ} (hn : 1 < n) (hnp : ¬ n.Prime) (hsq : Squarefree n) (hodd : Odd n)
+    (hd : (n + 1) ∣ ∏ p ∈ n.primeFactors, (p + 1)) (hn1 : n % 4 = 1) : False := by
   set S := n.primeFactors with hS
   have hprod : ∏ p ∈ S, p = n := Nat.prod_primeFactors_of_squarefree hsq
   have hoddp : ∀ p ∈ S, Odd p := fun p hp =>
     Odd.of_dvd_nat hodd (Nat.dvd_of_mem_primeFactors hp)
-  intro p0 hp0
-  by_contra hne
-  have hp01 : p0 % 4 = 1 := by
-    obtain ⟨j, hj⟩ := hoddp p0 hp0; omega
-  have h4 : 4 ∣ n - 1 := (Nat.dvd_of_mod_eq_zero (by omega : (p0 - 1) % 4 = 0)).trans (hk p0 hp0)
-  have hn1 : n % 4 = 1 := by omega
   set k := S.card
   have hk2 : 2 ≤ k := two_le_card hn hnp hsq
   have h2k : 2 ^ k ∣ ∏ p ∈ S, (p + 1) := pow_dvd_prod S 2 (fun p hp => by
@@ -193,6 +190,79 @@ lemma mod4 {n : ℕ} (hn : 1 < n) (hnp : ¬ n.Prime) (hsq : Squarefree n) (hodd 
     rw [e6, hm2]; nlinarith [hA]
   have hpos6 : 0 < 6 ^ k := by positivity
   nlinarith [hB, h6]
+
+/-- Every prime factor is 3 mod 4. -/
+lemma mod4 {n : ℕ} (hn : 1 < n) (hnp : ¬ n.Prime) (hsq : Squarefree n) (hodd : Odd n)
+    (hk : ∀ p ∈ n.primeFactors, (p - 1) ∣ (n - 1))
+    (hd : (n + 1) ∣ ∏ p ∈ n.primeFactors, (p + 1)) :
+    ∀ p ∈ n.primeFactors, p % 4 = 3 := by
+  intro p0 hp0
+  by_contra hne
+  have hoddp : Odd p0 := Odd.of_dvd_nat hodd (Nat.dvd_of_mem_primeFactors hp0)
+  have hp01 : p0 % 4 = 1 := by
+    obtain ⟨j, hj⟩ := hoddp; omega
+  have h4 : 4 ∣ n - 1 := (Nat.dvd_of_mod_eq_zero (by omega : (p0 - 1) % 4 = 0)).trans (hk p0 hp0)
+  exact not_one_mod4 hn hnp hsq hodd hd (by omega)
+
+/-- A product of numbers that are 3 mod 4 is 1 mod 4 exactly when there is an even number of them. -/
+lemma prod_mod4 (S : Finset ℕ) (h : ∀ p ∈ S, p % 4 = 3) :
+    (∏ p ∈ S, p) % 4 = if Even S.card then 1 else 3 := by
+  induction S using Finset.induction_on with
+  | empty => simp
+  | insert a s ha ih =>
+    rw [Finset.prod_insert ha, Finset.card_insert_of_notMem ha, Nat.mul_mod,
+      h a (Finset.mem_insert_self a s), ih (fun p hp => h p (Finset.mem_insert_of_mem hp))]
+    by_cases he : Even s.card
+    · have : ¬ Even (s.card + 1) := by rw [Nat.even_add_one]; exact not_not.mpr he
+      simp [he, this]
+    · have : Even (s.card + 1) := by rw [Nat.even_add_one]; exact he
+      simp [he, this]
+
+/-- The number of prime factors is odd. -/
+lemma card_odd {n : ℕ} (hn : 1 < n) (hnp : ¬ n.Prime) (hsq : Squarefree n) (hodd : Odd n)
+    (h4 : ∀ p ∈ n.primeFactors, p % 4 = 3)
+    (hd : (n + 1) ∣ ∏ p ∈ n.primeFactors, (p + 1)) : Odd n.primeFactors.card := by
+  by_contra he
+  rw [Nat.not_odd_iff_even] at he
+  have hm := prod_mod4 n.primeFactors h4
+  rw [Nat.prod_primeFactors_of_squarefree hsq, if_pos he] at hm
+  exact not_one_mod4 hn hnp hsq hodd hd hm
+
+/-- Korselt forbids q ≡ 1 (mod p) for prime factors p, q. -/
+lemma not_one_mod {n : ℕ} (hn : 1 < n) (hk : ∀ p ∈ n.primeFactors, (p - 1) ∣ (n - 1))
+    {p q : ℕ} (hp : p ∈ n.primeFactors) (hq : q ∈ n.primeFactors) : q % p ≠ 1 := by
+  intro h1
+  have hpp := Nat.prime_of_mem_primeFactors hp
+  have hqp := Nat.prime_of_mem_primeFactors hq
+  have hdq : p ∣ q - 1 := by
+    apply Nat.dvd_of_mod_eq_zero
+    apply Nat.sub_mod_eq_zero_of_mod_eq
+    rw [h1, Nat.mod_eq_of_lt hpp.one_lt]
+  have hpn1 : p ∣ n - 1 := hdq.trans (hk q hq)
+  have hpn : p ∣ n := Nat.dvd_of_mem_primeFactors hp
+  have : p ∣ n - (n - 1) := Nat.dvd_sub hpn hpn1
+  rw [show n - (n - 1) = 1 by omega] at this
+  exact hpp.one_lt.ne' (Nat.dvd_one.mp this)
+
+/-- If σ(n) = 2(n + 1) and n is odd, then q ≢ -1 (mod p) for prime factors p, q. -/
+lemma not_neg_one_mod {n : ℕ} (hodd : Odd n)
+    (h2 : ∏ p ∈ n.primeFactors, (p + 1) = 2 * (n + 1))
+    {p q : ℕ} (hp : p ∈ n.primeFactors) (hq : q ∈ n.primeFactors) : q % p ≠ p - 1 := by
+  intro h1
+  have hpp := Nat.prime_of_mem_primeFactors hp
+  have hpn : p ∣ n := Nat.dvd_of_mem_primeFactors hp
+  have hpodd : Odd p := Odd.of_dvd_nat hodd hpn
+  have hdq : p ∣ q + 1 := by
+    apply Nat.dvd_of_mod_eq_zero
+    rw [Nat.add_mod, h1, Nat.mod_eq_of_lt hpp.one_lt]
+    have := hpp.one_lt
+    rw [show p - 1 + 1 = p by omega, Nat.mod_self]
+  have hd2 : p ∣ 2 * (n + 1) := h2 ▸ hdq.trans (Finset.dvd_prod_of_mem (fun x => x + 1) hq)
+  have hcop : Nat.Coprime p 2 := (Nat.coprime_two_right).mpr hpodd
+  have hd1 : p ∣ n + 1 := hcop.dvd_of_dvd_mul_left hd2
+  have : p ∣ n + 1 - n := Nat.dvd_sub hd1 hpn
+  rw [show n + 1 - n = 1 by omega] at this
+  exact hpp.one_lt.ne' (Nat.dvd_one.mp this)
 
 /-- 3 does not divide n. -/
 lemma not3 {n : ℕ} (hn : 1 < n) (hnp : ¬ n.Prime) (hsq : Squarefree n)
@@ -304,6 +374,9 @@ theorem main : H1 → H2 → type_of% @OMA.S_mo_491669.main := by
     have := hpr.two_le
     by_contra hlt
     interval_cases p <;> omega
+  have hco := card_odd hn hnp hsq hodd h4 hd
+  have hn1 : ∀ p ∈ n.primeFactors, ∀ q ∈ n.primeFactors, q % p ≠ 1 :=
+    fun p hp q hq => not_one_mod hn hk hp hq
   obtain ⟨t, ht⟩ := hd
   have hgt := sigma_gt hn hnp
   rw [hsig, ht] at hgt
@@ -313,7 +386,9 @@ theorem main : H1 → H2 → type_of% @OMA.S_mo_491669.main := by
   rcases Nat.lt_or_ge t 3 with hlt | hge
   · have : t = 2 := by omega
     subst this
-    exact h1 n hn hnp hsq hcond (by rw [ht]; ring)
-  · exact h2 n hn hnp hsq hcond t hge (by rw [ht]; ring)
+    have h2e : ∏ p ∈ n.primeFactors, (p + 1) = 2 * (n + 1) := by rw [ht]; ring
+    exact h1 n hn hnp hsq hco hcond
+      (fun p hp q hq => ⟨hn1 p hp q hq, not_neg_one_mod hodd h2e hp hq⟩) h2e
+  · exact h2 n hn hnp hsq hco hcond hn1 t hge (by rw [ht]; ring)
 
 end OMA.R_mo_491669_R1
