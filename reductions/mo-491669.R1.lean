@@ -14,7 +14,7 @@ import OMAStatements.S_mo_491669
 -- * hence every prime factor is at least 7, and σ(n) = t (n + 1) with t ≥ 2 (σ(n) ≥ 1 + p + n);
 -- * the number of prime factors is odd (an even number would give n ≡ 1 mod 4);
 -- * q mod p ≠ 1 for prime factors p, q (Korselt), and when t = 2 also q mod p ≠ p - 1
---   (p ∣ q + 1 ∣ 2 (n + 1) is impossible for p ∣ n).
+--   (p ∣ q + 1 ∣ 2 (n + 1) is impossible for p ∣ n); when t = 2, also 2^(2k-1) ∣ n + 1 since 4 ∣ p + 1.
 -- The two hypotheses split the remaining arithmetic core by the quotient t:
 -- H1 is the case t = 2 (σ(n) = 2n + 2), H2 is the case t ≥ 3.
 
@@ -28,6 +28,7 @@ def H1 : Prop :=
   ∀ n : ℕ, 1 < n → ¬ n.Prime → Squarefree n → Odd n.primeFactors.card →
     (∀ p ∈ n.primeFactors, p % 4 = 3 ∧ 7 ≤ p ∧ (p - 1) ∣ (n - 1)) →
     (∀ p ∈ n.primeFactors, ∀ q ∈ n.primeFactors, q % p ≠ 1 ∧ q % p ≠ p - 1) →
+    2 ^ (2 * n.primeFactors.card - 1) ∣ n + 1 →
     ∏ p ∈ n.primeFactors, (p + 1) ≠ 2 * (n + 1)
 
 /-- The core with quotient at least 3: under the same conditions, ∏ (p + 1) is never t (n + 1)
@@ -337,6 +338,19 @@ lemma not3 {n : ℕ} (hn : 1 < n) (hnp : ¬ n.Prime) (hsq : Squarefree n)
   have hpos21 : 0 < 21 ^ t := by positivity
   nlinarith [hB, hi]
 
+/-- If σ(n) = 2(n + 1) and every prime factor is 3 mod 4, then 2^(2k-1) ∣ n + 1 (k = ω(n) ≥ 1). -/
+lemma two_adic {n : ℕ} (h4 : ∀ p ∈ n.primeFactors, p % 4 = 3)
+    (h2 : ∏ p ∈ n.primeFactors, (p + 1) = 2 * (n + 1)) (hk : 1 ≤ n.primeFactors.card) :
+    2 ^ (2 * n.primeFactors.card - 1) ∣ n + 1 := by
+  have h4k : 4 ^ n.primeFactors.card ∣ 2 * (n + 1) :=
+    h2 ▸ pow_dvd_prod _ 4 (fun p hp => by have := h4 p hp; omega)
+  have e : (4 : ℕ) ^ n.primeFactors.card = 2 * 2 ^ (2 * n.primeFactors.card - 1) := by
+    rw [← pow_succ', show 2 * n.primeFactors.card - 1 + 1 = 2 * n.primeFactors.card by omega,
+      pow_mul]
+    norm_num
+  rw [e] at h4k
+  exact Nat.dvd_of_mul_dvd_mul_left (by norm_num) h4k
+
 /-- σ(n) > n + 1 for composite n. -/
 lemma sigma_gt {n : ℕ} (hn : 1 < n) (hnp : ¬ n.Prime) : n + 1 < sigma 1 n := by
   have hmf : n.minFac ∣ n := Nat.minFac_dvd n
@@ -388,7 +402,8 @@ theorem main : H1 → H2 → type_of% @OMA.S_mo_491669.main := by
     subst this
     have h2e : ∏ p ∈ n.primeFactors, (p + 1) = 2 * (n + 1) := by rw [ht]; ring
     exact h1 n hn hnp hsq hco hcond
-      (fun p hp q hq => ⟨hn1 p hp q hq, not_neg_one_mod hodd h2e hp hq⟩) h2e
+      (fun p hp q hq => ⟨hn1 p hp q hq, not_neg_one_mod hodd h2e hp hq⟩)
+      (two_adic h4 h2e (by obtain ⟨j, hj⟩ := hco; omega)) h2e
   · exact h2 n hn hnp hsq hco hcond hn1 t hge (by rw [ht]; ring)
 
 end OMA.R_mo_491669_R1
