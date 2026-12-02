@@ -8,23 +8,23 @@ import OMAStatements.S_oeis_a284049
 -- and all of 1..K-1 are used by step N, then no later term x can have x + K a prime power (the
 -- greedy rule would pick K next). So p - K is never used after step N for every prime p > K:
 -- the never-used values are at least as dense as the primes. H1 (the never-used values are
--- sparse, along arbitrarily large Y) and H2 (a Chebyshev-type lower bound for the prime counting
+-- sparse, density at most 1/(log₂ Y + 2) along arbitrarily large Y) and H2 (a Chebyshev-type lower bound for the prime counting
 -- function) then contradict each other.
 
 namespace OMA.R_oeis_a284049_R1
 
 open OMA.S_oeis_a284049 Classical
 
-/-- For arbitrarily large `Y`, at most `Y / (log₂ Y)²` of the integers `1 ≤ v ≤ Y` never occur in
-the sequence. -/
+/-- For arbitrarily large `Y`, at most `Y / (log₂ Y + 2)` of the integers `1 ≤ v ≤ Y` never occur
+in the sequence. -/
 def H1 : Prop :=
   ∀ Y0 : ℕ, ∃ Y ≥ Y0,
-    ((Finset.Icc 1 Y).filter (fun v => ∀ i, 1 ≤ i → a i ≠ v)).card * (Nat.log 2 Y) ^ 2 ≤ Y
+    ((Finset.Icc 1 Y).filter (fun v => ∀ i, 1 ≤ i → a i ≠ v)).card * (Nat.log 2 Y + 2) ≤ Y
 
-/-- A Chebyshev-type lower bound: `π(Y) - C` eventually exceeds `Y / (log₂ Y)²`, for each `C`. -/
+/-- A Chebyshev-type lower bound: `π(Y) - C` eventually exceeds `Y / (log₂ Y + 2)`, for each `C`. -/
 def H2 : Prop :=
   ∀ C : ℕ, ∃ Y0 : ℕ, ∀ Y ≥ Y0,
-    Y + C * (Nat.log 2 Y) ^ 2 < Nat.primeCounting Y * (Nat.log 2 Y) ^ 2
+    Y + C * (Nat.log 2 Y + 2) < Nat.primeCounting Y * (Nat.log 2 Y + 2)
 
 lemma next_nonempty (L : List ℕ) :
     ∃ m, 0 < m ∧ m ∉ L ∧ IsPrimePow (m + L.getLastD 0) := by
@@ -165,9 +165,9 @@ lemma step (h1 : H1) (h2 : H2) (K : ℕ) (hK : 1 ≤ K) (N : ℕ)
     rw [primeCounting_eq_card, ← hP]
     omega
   have hlt := hY0 Y hY
-  have hmul := Nat.mul_le_mul_right ((Nat.log 2 Y) ^ 2) hpi
-  have e : (K + Miss.card + N) * (Nat.log 2 Y) ^ 2
-      = Miss.card * (Nat.log 2 Y) ^ 2 + (N + K) * (Nat.log 2 Y) ^ 2 := by ring
+  have hmul := Nat.mul_le_mul_right (Nat.log 2 Y + 2) hpi
+  have e : (K + Miss.card + N) * (Nat.log 2 Y + 2)
+      = Miss.card * (Nat.log 2 Y + 2) + (N + K) * (Nat.log 2 Y + 2) := by ring
   omega
 
 lemma covers (h1 : H1) (h2 : H2) : ∀ k, ∃ N, ∀ v, 1 ≤ v → v ≤ k → v ∈ terms N := by
